@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Claude Skill 健康诊断</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-50 min-h-screen">
+  <div class="max-w-5xl mx-auto p-4 md:p-6">
+    <div class="text-center mb-6">
+      <h1 class="text-3xl font-bold mb-2"><i class="fa fa-stethoscope text-cyan-600"></i> Claude Skill 健康诊断</h1>
+      <p class="text-gray-500">粘贴你的 SKILL.md 内容，自动分析健康状况 + 推荐升级方案</p>
+    </div>
+
+    <!-- 诊断历史 -->
+    <div class="bg-white rounded-lg shadow p-4 mb-4">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="font-bold text-sm"><i class="fa fa-history text-purple-500"></i> 诊断历史（最近20条）</h3>
+        <div class="flex gap-2">
+          <button onclick="exportMarkdown()" class="bg-green-500 text-white px-3 py-1 rounded text-xs hover:bg-green-600">
+            <i class="fa fa-download"></i> 导出报告
+          </button>
+          <button onclick="clearHistory()" class="bg-red-400 text-white px-3 py-1 rounded text-xs hover:bg-red-500">
+            <i class="fa fa-trash"></i> 清空
+          </button>
+        </div>
+      </div>
+      <div id="historyList" class="space-y-1 max-h-32 overflow-y-auto"></div>
+    </div>
+
+    <!-- 24种升级方案展示 -->
+    <div class="bg-white rounded-lg shadow p-6 mb-6">
+      <h2 class="font-bold text-lg mb-3"><i class="fa fa-cubes text-blue-500"></i> 24种升级方案一览</h2>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+        <span class="px-2 py-1 bg-blue-50 text-blue-700 rounded text-xs">结构化增强</span>
+        <span class="px-2 py-1 bg-green-50 text-green-700 rounded text-xs">模板注入</span>
+        <span class="px-2 py-1 bg-purple-50 text-purple-700 rounded text-xs">触发词扩展</span>
+        <span class="px-2 py-1 bg-yellow-50 text-yellow-700 rounded text-xs">输出格式化</span>
+        <span class="px-2 py-1 bg-red-50 text-red-700 rounded text-xs">心智模型注入</span>
+        <span class="px-2 py-1 bg-indigo-50 text-indigo-700 rounded text-xs">行为约束增强</span>
+        <span class="px-2 py-1 bg-pink-50 text-pink-700 rounded text-xs">示例数据注入</span>
+        <span class="px-2 py-1 bg-teal-50 text-teal-700 rounded text-xs">错误边界处理</span>
+        <span class="px-2 py-1 bg-orange-50 text-orange-700 rounded text-xs">角色人格化</span>
+        <span class="px-2 py-1 bg-cyan-50 text-cyan-700 rounded text-xs">知识库绑定</span>
+        <span class="px-2 py-1 bg-gray-50 text-gray-700 rounded text-xs">技能链组合</span>
+        <span class="px-2 py-1 bg-lime-50 text-lime-700 rounded text-xs">多语言支持</span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- 输入 -->
+      <div>
+        <div class="bg-white rounded-lg shadow p-6">
+          <h2 class="font-bold text-lg mb-3"><i class="fa fa-paste text-gray-500"></i> 粘贴 Skill 内容</h2>
+          <textarea id="skillInput" rows="18" class="w-full border rounded p-3 text-sm font-mono" placeholder="在此粘贴你的 SKILL.md 文件内容...&#10;&#10;例如:&#10;# 技能名称&#10;> 技能描述&#10;&#10;## 触发条件&#10;...&#10;&#10;## 行为规范&#10;..."># 前端架构顾问
+> 资深前端架构师，提供技术方案设计和代码审查
+
+## 触发条件
+- 用户询问前端架构问题
+- 需要设计技术方案
+
+## 行为规范
+1. 分析需求
+2. 给出方案
+3. 代码示例</textarea>
+          <button onclick="diagnoseSkill()" class="w-full bg-cyan-600 text-white py-3 mt-3 rounded-lg hover:bg-cyan-700 font-bold">
+            <i class="fa fa-search"></i> 诊断健康状态
+          </button>
+        </div>
+
+        <!-- 示例快速填充 -->
+        <div class="bg-white rounded-lg shadow p-4 mt-4">
+          <h3 class="text-sm font-medium mb-2"><i class="fa fa-file-text-o text-gray-400"></i> 快速加载示例</h3>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="loadExample('simple')" class="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs hover:bg-blue-200">简单技能</button>
+            <button onclick="loadExample('medium')" class="px-2 py-1 bg-yellow-100 text-yellow-700 rounded text-xs hover:bg-yellow-200">中等技能</button>
+            <button onclick="loadExample('full')" class="px-2 py-1 bg-green-100 text-green-700 rounded text-xs hover:bg-green-200">完整技能</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 诊断结果 -->
+      <div>
+        <div id="resultPanel" class="hidden space-y-4">
+          <!-- 评分 -->
+          <div class="bg-white rounded-lg shadow p-6">
+            <div class="flex justify-between items-center mb-4">
+              <h2 class="font-bold text-lg"><i class="fa fa-heartbeat text-red-500"></i> 健康报告</h2>
+              <span id="scoreBadge" class="text-lg font-bold">0/100</span>
+            </div>
+            <div class="h-3 bg-gray-200 rounded-full overflow-hidden">
+              <div id="scoreBar" class="h-full rounded-full transition-all duration-500" style="width:0%"></div>
+            </div>
+            <div id="scoreDesc" class="mt-2 text-sm text-gray-500"></div>
+          </div>
+
+          <!-- 已具备 -->
+          <div class="bg-white rounded-lg shadow p-6">
+            <h3 class="font-bold mb-3 text-green-700"><i class="fa fa-check-circle"></i> 已具备</h3>
+            <div id="strengths" class="space-y-2"></div>
+          </div>
+
+          <!-- 可改进 -->
+          <div class="bg-white rounded-lg shadow p-6">
+            <h3 class="font-bold mb-3 text-yellow-700"><i class="fa fa-exclamation-triangle"></i> 可改进</h3>
+            <div id="weaknesses" class="space-y-2"></div>
+          </div>
+
+          <!-- 推荐升级方案 -->
+          <div class="bg-white rounded-lg shadow p-6">
+            <h3 class="font-bold mb-3 text-blue-700"><i class="fa fa-lightbulb-o"></i> 推荐升级方案</h3>
+            <div id="schemes" class="space-y-3"></div>
+          </div>
+
+          <!-- 升级后预览 -->
+          <div class="bg-white rounded-lg shadow p-6">
+            <h3 class="font-bold mb-3"><i class="fa fa-eye text-purple-500"></i> 升级后技能预览</h3>
+            <pre id="upgradedPreview" class="bg-gray-900 text-green-400 p-4 rounded text-xs overflow-x-auto whitespace-pre-wrap max-h-[300px]"></pre>
+            <button onclick="copyUpgraded()" class="bg-purple-500 text-white px-4 py-2 rounded hover:bg-purple-600 text-sm mt-3">
+              <i class="fa fa-copy"></i> 复制升级后内容
+            </button>
+          </div>
+        </div>
+
+        <!-- 未诊断 -->
+        <div id="placeholderPanel" class="bg-white rounded-lg shadow p-6 flex items-center justify-center min-h-[200px]">
+          <div class="text-center text-gray-400">
+            <i class="fa fa-stethoscope text-5xl block mb-3"></i>
+            <p class="text-sm">粘贴技能内容后点击「诊断健康状态」</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const examples = {
+      simple: `# SQL优化顾问
+> 帮助优化SQL查询语句
+
+## 触发条件
+- 用户询问SQL优化
+
+## 行为规范
+1. 分析SQL
+2. 给出建议`,
+      medium: `# 产品经理助手
+> 资深产品经理，帮助需求分析和PRD撰写
+
+## 触发条件
+- 用户需要写PRD
+- 需要分析用户需求
+
+## 行为规范
+1. 明确需求背景
+2. 分析用户痛点
+3. 撰写PRD框架
+4. 评审确认
+
+## 输出格式
+- PRD文档（markdown格式）
+- 需求分析报告`,
+      full: `# 深度报告生成器
+> 自动生成结构化的深度调研报告
+
+## 触发条件
+- "写一份关于X的深度报告"
+- "调研一下X领域"
+
+## 行为规范
+1. 明确调研目标和范围
+2. 收集和分析信息
+3. 结构化输出报告
+4. 提供数据来源和引用
+
+## 输出格式
+输出markdown格式的深度报告，包含以下结构：
+- 摘要
+- 背景分析
+- 核心发现
+- 数据支撑
+- 结论与建议
+
+## 心智模型
+- 第一性原理：回归问题本质
+- MECE原则：相互独立，完全穷尽
+- 金字塔原理：结论先行
+
+## 示例
+用户：写一份关于AI编程工具的深度报告
+助手：我来为你生成一份结构化的深度报告...`
+    };
+
+    const schemes = [
+      { id: 'S01', name: '结构化增强', desc: '增加完整的前言、触发条件、行为规范、输出格式等标准段', level: 'basic' },
+      { id: 'S02', name: '模板注入', desc: '添加输出模板和示例，让输出格式更规范', level: 'basic' },
+      { id: 'S03', name: '触发词扩展', desc: '增加更多触发条件短语，提高技能匹配率', level: 'basic' },
+      { id: 'S04', name: '输出格式化', desc: '定义更精确的输出格式要求，保证一致性', level: 'basic' },
+      { id: 'S05', name: '心智模型注入', desc: '添加1-3个核心思维框架作为心智模型', level: 'medium' },
+      { id: 'S06', name: '行为约束增强', desc: '增加明确的行为边界和禁止事项', level: 'medium' },
+      { id: 'S07', name: '示例数据注入', desc: '添加具体的输入输出示例', level: 'medium' },
+      { id: 'S08', name: '角色人格化', desc: '增加语气、风格、表达DNA设定', level: 'medium' },
+      { id: 'S09', name: '错误边界处理', desc: '添加异常处理规则和边界情况说明', level: 'advanced' },
+      { id: 'S10', name: '知识库绑定', desc: '关联外部知识库或参考文档', level: 'advanced' },
+    ];
+
+    function loadExample(level) {
+      document.getElementById('skillInput').value = examples[level];
+    }
+
+    function diagnoseSkill() {
+      const text = document.getElementById('skillInput').value.trim();
+      if (!text) { alert('请先粘贴Skill内容'); return; }
+
+      const checks = [];
+      const items = [];
+      let score = 0;
+
+      // 使用markdown标题层级解析替代关键词匹配
+      const headerRegex = /^##\s+(.+)$/gm;
+      const headers = [];
+      let hMatch;
+      while ((hMatch = headerRegex.exec(text)) !== null) {
+        headers.push(hMatch[1].trim());
+      }
+
+      // 检测是否有 ## 触发条件、## 行为规范 等标准章节标题
+      const hasTriggerHeader = headers.some(h => /(?:触发|when|当|条件)/.test(h));
+      const hasBehaviorHeader = headers.some(h => /(?:行为|规范|规则|约束)/.test(h));
+      const hasOutputHeader = headers.some(h => /(?:输出|格式)/.test(h));
+      const hasExampleHeader = headers.some(h => /(?:示例|例如|例子)/.test(h));
+      const hasModelHeader = headers.some(h => /(?:心智模型|思维|原则|模型)/.test(h));
+      const hasBoundaryHeader = headers.some(h => /(?:边界|约束|不得|禁止)/.test(h));
+      const hasErrorHeader = headers.some(h => /(?:错误|异常|处理|边界)/.test(h));
+
+      const hasTitle = text.includes('#') || text.includes('名称');
+      const hasDesc = text.includes('描述') || text.includes('role');
+      // 优先使用标题检测，回退到内容关键词
+      const hasTrigger = hasTriggerHeader || text.includes('触发') || text.includes('when') || text.includes('当');
+      const hasBehavior = hasBehaviorHeader || text.includes('行为') || text.includes('规范') || text.includes('规则');
+      const hasOutput = hasOutputHeader || text.includes('输出') || text.includes('格式');
+      const hasExample = hasExampleHeader || text.includes('示例') || text.includes('例如');
+      const hasModel = hasModelHeader || text.includes('心智模型') || text.includes('思维') || text.includes('原则');
+      const hasBoundary = hasBoundaryHeader || text.includes('边界') || text.includes('不得') || text.includes('禁止');
+      const hasError = hasErrorHeader || text.includes('错误') || text.includes('异常') || text.includes('处理');
+
+      // 质量检查：总行数
+      const lines = text.split('\n').filter(l => l.trim()).length;
+      const hasLength = lines >= 15;
+
+      // 统计得分
+      const results = [];
+      if (hasTitle) { score += 8; results.push({ type: 'good', text: '✅ 技能名称/标题' }); }
+      else results.push({ type: 'bad', text: '❌ 缺少技能名称/标题', scheme: 'S01' });
+
+      if (hasDesc) { score += 8; results.push({ type: 'good', text: '✅ 技能描述' }); }
+      else results.push({ type: 'bad', text: '❌ 缺少技能描述', scheme: 'S01' });
+
+      if (hasTrigger) { score += 10; results.push({ type: 'good', text: '✅ 触发条件' }); }
+      else results.push({ type: 'bad', text: '❌ 缺少触发条件', scheme: 'S03' });
+
+      if (hasBehavior) { score += 10; results.push({ type: 'good', text: '✅ 行为规范' }); }
+      else results.push({ type: 'bad', text: '❌ 缺少行为规范', scheme: 'S06' });
+
+      if (hasOutput) { score += 8; results.push({ type: 'good', text: '✅ 输出格式定义' }); }
+      else results.push({ type: 'bad', text: '❌ 缺少输出格式定义', scheme: 'S04' });
+
+      if (hasExample) { score += 8; results.push({ type: 'good', text: '✅ 示例数据' }); }
+      else results.push({ type: 'bad', text: '❌ 缺少示例数据', scheme: 'S07' });
+
+      if (hasModel) { score += 8; results.push({ type: 'good', text: '✅ 心智模型/思维框架' }); }
+      else results.push({ type: 'bad', text: '❌ 缺少心智模型', scheme: 'S05' });
+
+      if (hasBoundary) { score += 5; results.push({ type: 'good', text: '✅ 行为约束/边界' }); }
+      else results.push({ type: 'bad', text: '❌ 缺少行为约束', scheme: 'S06' });
+
+      if (hasError) { score += 5; results.push({ type: 'good', text: '✅ 错误/异常处理' }); }
+      else results.push({ type: 'bad', text: '❌ 缺少错误/异常处理', scheme: 'S09' });
+
+      if (hasLength) { score += 5; results.push({ type: 'good', text: `✅ 内容充实（${lines}行）` }); }
+      else results.push({ type: 'bad', text: `❌ 内容较短（${lines}行），建议扩充`, scheme: 'S01' });
+
+      score = Math.min(100, Math.max(0, score));
+
+      // 渲染结果
+      const strengths = results.filter(r => r.type === 'good');
+      const weaknesses = results.filter(r => r.type === 'bad');
+
+      // 评分可视化
+      document.getElementById('scoreBadge').textContent = `${score}/100`;
+      document.getElementById('scoreBar').style.width = `${score}%`;
+      const barColor = score >= 80 ? 'bg-green-500' : score >= 60 ? 'bg-yellow-500' : 'bg-red-500';
+      document.getElementById('scoreBar').className = `h-full rounded-full transition-all duration-500 ${barColor}`;
+
+      const scoreLabels = [
+        { max: 40, label: '需要大幅改进 — 缺少核心结构', color: 'text-red-600' },
+        { max: 60, label: '基础框架有了，但可大幅提升', color: 'text-yellow-600' },
+        { max: 80, label: '结构基本完整，有几个优化点', color: 'text-blue-600' },
+        { max: 100, label: '质量很高！小优化即可完美', color: 'text-green-600' }
+      ];
+      const sl = scoreLabels.find(s => score <= s.max) || scoreLabels[scoreLabels.length - 1];
+      document.getElementById('scoreDesc').textContent = sl.label;
+      document.getElementById('scoreDesc').className = `mt-2 text-sm ${sl.color}`;
+
+      document.getElementById('strengths').innerHTML = strengths.length > 0
+        ? strengths.map(s => `<div class="p-2 bg-green-50 rounded text-sm text-green-700">${s.text}</div>`).join('')
+        : '<div class="text-sm text-gray-500">暂无</div>';
+
+      document.getElementById('weaknesses').innerHTML = weaknesses.length > 0
+        ? weaknesses.map(w => `<div class="p-2 bg-yellow-50 rounded text-sm text-yellow-700 flex justify-between items-center">
+            <span>${w.text}</span>
+            <span class="text-xs px-2 py-0.5 bg-yellow-200 rounded">${w.scheme}</span>
+          </div>`).join('')
+        : '<div class="text-sm text-green-600">全部检测通过！</div>';
+
+      // 推荐方案
+      const recommendedSchemes = [...new Set(weaknesses.map(w => w.scheme))].slice(0, 5);
+      document.getElementById('schemes').innerHTML = recommendedSchemes.length > 0
+        ? recommendedSchemes.map(id => {
+            const s = schemes.find(s => s.id === id);
+            if (!s) return '';
+            const lvColors = { basic: 'bg-green-100 text-green-700', medium: 'bg-yellow-100 text-yellow-700', advanced: 'bg-red-100 text-red-700' };
+            return `<div class="p-3 bg-blue-50 rounded">
+              <div class="flex justify-between items-center mb-1">
+                <h4 class="font-bold text-sm text-blue-800">${s.name}</h4>
+                <span class="text-xs px-2 py-0.5 rounded ${lvColors[s.level]}">${s.level === 'basic' ? '基础' : s.level === 'medium' ? '进阶' : '高级'}</span>
+              </div>
+              <p class="text-sm text-gray-600">${s.desc}</p>
+            </div>`;
+          }).join('')
+        : '<div class="text-sm text-green-600">技能已经非常完善，无需额外升级方案</div>';
+
+      // 智能升级预览：检测已有章节，只补充缺失章节
+      let supplements = [];
+      const hasAnyModel = hasModelHeader || hasModel;
+      const hasAnyBoundary = hasBoundaryHeader || hasBoundary;
+      const hasAnyOutput = hasOutputHeader || hasOutput;
+      const hasAnyExample = hasExampleHeader || hasExample;
+      const hasAnyTrigger = hasTriggerHeader || hasTrigger;
+      const hasAnyBehavior = hasBehaviorHeader || hasBehavior;
+
+      if (!hasAnyModel) {
+        supplements.push(`## 心智模型
+
+- 第一性原理：回归问题本质，拆解到最基本的真理
+- MECE原则：相互独立，完全穷尽，确保不重叠不遗漏
+- 金字塔原理：结论先行，以上统下`);
+      }
+      if (!hasAnyBoundary) {
+        supplements.push(`## 行为约束
+
+- 不确定的信息要明确说明不确定性
+- 不要编造数据或引用来源
+- 复杂问题分步骤逐一解释
+- 涉及数据时标注来源和时间`);
+      }
+      if (!hasAnyOutput) {
+        supplements.push(`## 输出格式
+
+- 使用markdown格式输出
+- 重要内容加粗或使用列表
+- 引用标注具体来源`);
+      }
+      if (!hasAnyExample) {
+        supplements.push(`## 示例
+
+用户：[示例输入]
+助手：[示例输出]`);
+      }
+      if (!hasAnyTrigger) {
+        supplements.push(`## 触发条件
+
+- 用户明确请求相关任务
+- 检测到关键词触发`);
+      }
+      if (!hasAnyBehavior) {
+        supplements.push(`## 行为规范
+
+1. 理解用户意图和上下文
+2. 收集必要信息
+3. 结构化输出结果`);
+      }
+
+      let upgraded;
+      if (supplements.length > 0) {
+        upgraded = `${text}
+
+---
+## 自动补充的升级内容
+
+${supplements.join('\n\n')}`;
+      } else {
+        upgraded = text + '\n\n---\n\n✅ 技能结构完整，无需补充章节';
+      }
+
+      document.getElementById('upgradedPreview').textContent = upgraded;
+      window.upgradedContent = upgraded;
+
+      // 保存诊断历史到 localStorage
+      currentDiagnosis = {
+        date: new Date().toLocaleString('zh-CN'),
+        name: text.match(/^#\s+(.+)$/m)?.[1]?.trim() || text.split('\n')[0].replace(/^#+/, '').trim() || '未命名技能',
+        score: score,
+        content: text,
+        strengths: strengths,
+        weaknesses: weaknesses,
+        recommendedSchemes: recommendedSchemes,
+        upgradedContent: upgraded
+      };
+      saveHistory(currentDiagnosis);
+
+      document.getElementById('placeholderPanel').classList.add('hidden');
+      document.getElementById('resultPanel').classList.remove('hidden');
+    }
+
+    function copyUpgraded() {
+      if (window.upgradedContent) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(window.upgradedContent).then(() => alert('升级后内容已复制')).catch(() => fallbackCopyUpgraded());
+        } else {
+          fallbackCopyUpgraded();
+        }
+      }
+    }
+    function fallbackCopyUpgraded() {
+      const textarea = document.createElement('textarea');
+      textarea.value = window.upgradedContent || '';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      alert('升级后内容已复制');
+    }
+
+    // === localStorage 相关功能 ===
+    const HISTORY_KEY = 'healthCheck_history';
+    let currentDiagnosis = null;
+
+    function getHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+      } catch(e) { return []; }
+    }
+
+    function saveHistory(item) {
+      let history = getHistory();
+      history.unshift(item);
+      if (history.length > 20) history = history.slice(0, 20);
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const history = getHistory();
+      const list = document.getElementById('historyList');
+      if (history.length === 0) {
+        list.innerHTML = '<div class="text-xs text-gray-400 text-center py-2">暂无诊断记录</div>';
+        return;
+      }
+      list.innerHTML = history.map((h, i) => `
+        <div class="flex items-center justify-between p-2 bg-gray-50 rounded text-xs">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded ${h.score >= 80 ? 'bg-green-100 text-green-700' : h.score >= 60 ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'}">${h.score}/100</span>
+            <span class="text-gray-600 truncate max-w-[200px]">${h.name || '未命名技能'}</span>
+            <span class="text-gray-400">${h.date}</span>
+          </div>
+          <button onclick="loadHistoryItem(${i})" class="text-blue-500 hover:text-blue-700"><i class="fa fa-eye"></i></button>
+        </div>
+      `).join('');
+    }
+
+    function loadHistoryItem(index) {
+      const history = getHistory();
+      const item = history[index];
+      if (item) {
+        document.getElementById('skillInput').value = item.content;
+        diagnoseSkill();
+      }
+    }
+
+    function clearHistory() {
+      if (confirm('确定清空所有诊断历史？')) {
+        localStorage.removeItem(HISTORY_KEY);
+        renderHistory();
+      }
+    }
+
+    function exportMarkdown() {
+      if (!currentDiagnosis) {
+        alert('请先进行诊断');
+        return;
+      }
+      const d = currentDiagnosis;
+      const md = `# Claude Skill 健康诊断报告
+
+**诊断时间:** ${d.date}
+**技能名称:** ${d.name || '未命名'}
+**健康评分:** ${d.score}/100
+
+---
+
+## 已具备项
+
+${d.strengths.map(s => `- ${s.text.replace('✅ ', '')}`).join('\n') || '- 无'}
+
+## 需改进项
+
+${d.weaknesses.map(w => `- ${w.text.replace('❌ ', '')} (${w.scheme})`).join('\n') || '- 无'}
+
+## 推荐升级方案
+
+${d.recommendedSchemes.map(id => {
+  const s = schemes.find(s => s.id === id);
+  return s ? `- **${s.name}** (${s.level}): ${s.desc}` : '';
+}).join('\n') || '- 无'}
+
+---
+
+## 升级后预览
+
+\`\`\`markdown
+${d.upgradedContent}
+\`\`\`
+`;
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `skill诊断_${d.date}_${d.name || '未命名'}.md`;
+      a.click();
+    }
+
+    // 初始化加载历史
+    renderHistory();
+  </script>
+</body>
+</html>
